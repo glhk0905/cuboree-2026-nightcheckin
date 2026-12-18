@@ -21,11 +21,14 @@
   .error { color: #ff4444; font-size: 15px; margin-top: 8px; text-align: center; }
   .status-screen { display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 100vh; }
   .status-screen.active { display: flex; }
-  .status-screen .icon { width: 140px; height: 140px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 70px; margin-bottom: 25px; }
+  .status-screen .icon { width: 140px; height: 140px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 70px; margin-bottom: 20px; }
   .success .icon { background: #22c55e; color: #fff; }
   .success h2 { color: #22c55e; font-size: 32px; }
   .stored .icon { background: #f59e0b; color: #fff; }
   .stored h2 { color: #f59e0b; font-size: 32px; }
+  .big-code { font-size: 72px; font-weight: bold; margin: 10px 0 20px; letter-spacing: 4px; }
+  .success .big-code { color: #22c55e; }
+  .stored .big-code { color: #f59e0b; }
   .input-group { margin-top: 10px; }
   #page2 h1, #page2 label { font-size: 22px; }
   #page2 select { font-size: 22px; padding: 20px; }
@@ -81,11 +84,13 @@
 <div id="statusSuccess" class="page status-screen success">
   <div class="icon">✓</div>
   <h2>簽到成功！</h2>
+  <div class="big-code" id="successCode"></div>
   <p>1秒後自動返回掃描頁面</p>
 </div>
 <div id="statusStored" class="page status-screen stored">
   <div class="icon">!</div>
   <h2>已暫存</h2>
+  <div class="big-code" id="storedCode"></div>
   <p>網絡恢復後會自動上傳</p>
 </div>
 
@@ -213,13 +218,13 @@ function submitCheckin(code) {
   };
 
   if (navigator.onLine) {
-    sendToForm(data).then(() => showStatus('success')).catch(() => {
+    sendToForm(data).then(() => showStatus('success', code)).catch(() => {
       saveToQueue(data);
-      showStatus('stored');
+      showStatus('stored', code);
     });
   } else {
     saveToQueue(data);
-    showStatus('stored');
+    showStatus('stored', code);
   }
 }
 
@@ -246,7 +251,12 @@ function saveToQueue(data) {
   localStorage.setItem('checkinQueue', JSON.stringify(queue));
 }
 
-function showStatus(type) {
+function showStatus(type, code) {
+  if (type === 'success') {
+    document.getElementById('successCode').textContent = code;
+  } else {
+    document.getElementById('storedCode').textContent = code;
+  }
   showPage(type === 'success' ? 'statusSuccess' : 'statusStored');
   setTimeout(() => {
     showPage('page3');
