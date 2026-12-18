@@ -17,6 +17,7 @@
   .btn-primary { background: #ffd700; color: #000; }
   .btn-back { position: absolute; top: 12px; left: 12px; padding: 16px 22px; font-size: 18px; background: #fff; color: #000; border: none; border-radius: 10px; font-weight: bold; z-index: 10; }
   #reader { width: 100%; height: 55vh; margin: 10px 0 20px; border-radius: 16px; overflow: hidden; background: #111; }
+  #reader video { width: 100% !important; height: 100% !important; object-fit: cover; }
   .error { color: #ff4444; font-size: 15px; margin-top: 8px; text-align: center; }
   .status-screen { display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 100vh; }
   .status-screen.active { display: flex; }
@@ -28,6 +29,7 @@
   .input-group { margin-top: 10px; }
   #page2 h1, #page2 label { font-size: 22px; }
   #page2 select { font-size: 22px; padding: 20px; }
+  #reader button, #reader a, #reader span, #reader div[style*="text-align"] { display: none !important; }
 </style>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -119,7 +121,7 @@ function goToPage3() {
   currentRoom = document.getElementById('room').value;
   if (!currentSeat || !currentRoom) { alert('請選擇座數同房間編號'); return; }
   showPage('page3');
-  startScanner();
+  setTimeout(startScanner, 100);
 }
 
 function stopAndGoBack() {
@@ -154,19 +156,33 @@ function manualSubmit() {
   submitCheckin(code);
 }
 
-function startScanner() {
+async function startScanner() {
   if (html5QrCode) return;
+  const readerDiv = document.getElementById('reader');
+  readerDiv.innerHTML = '';
   html5QrCode = new Html5Qrcode("reader");
-  const config = { fps: 10, qrbox: { width: 280, height: 280 } };
-  html5QrCode.start(
-    { facingMode: "environment" },
-    config,
-    onScanSuccess,
-    () => {}
-  ).catch(err => {
-    console.error(err);
-    alert("無法開啟相機，請檢查權限或改用手動輸入");
-  });
+
+  const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+  try {
+    await html5QrCode.start(
+      { facingMode: "environment" },
+      config,
+      onScanSuccess,
+      () => {}
+    );
+  } catch (err) {
+    console.error("Camera start failed:", err);
+    try {
+      const cameras = await Html5Qrcode.getCameras();
+      if (cameras && cameras.length) {
+        const rear = cameras.find(c => /back|rear|environment|後/i.test(c.label)) || cameras[cameras.length - 1];
+        await html5QrCode.start(rear.id, config, onScanSuccess, () => {});
+      }
+    } catch (e2) {
+      alert("無法開啟相機，請允許相機權限後重新整理，或改用手動輸入。");
+    }
+  }
 }
 
 function onScanSuccess(decodedText) {
@@ -178,7 +194,7 @@ function onScanSuccess(decodedText) {
         html5QrCode.clear();
         html5QrCode = null;
         submitCheckin(code);
-      });
+      }).catch(() => submitCheckin(code));
     } else {
       submitCheckin(code);
     }
