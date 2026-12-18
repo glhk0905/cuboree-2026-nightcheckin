@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cuboree 2026 - 晚間分營簽到</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+  .page { display: none; padding: 20px; min-height: 100vh; flex-direction: column; }
+  .page.active { display: flex; }
+  h1 { text-align: center; margin-bottom: 30px; font-size: 22px; }
+  label { display: block; margin: 15px 0 8px; font-size: 16px; }
+  input, select { width: 100%; padding: 16px; font-size: 18px; border: 2px solid #444; border-radius: 12px; background: #111; color: #fff; }
+  input:focus, select:focus { outline: none; border-color: #ffd700; }
+  .btn { width: 100%; padding: 18px; font-size: 18px; font-weight: bold; border: none; border-radius: 12px; margin-top: 20px; cursor: pointer; }
+  .btn-primary { background: #ffd700; color: #000; }
+  .btn-secondary { background: #fff; color: #000; }
+  .btn-back { position: absolute; top: 15px; left: 15px; padding: 14px 20px; font-size: 16px; background: #fff; color: #000; border: none; border-radius: 10px; font-weight: bold; }
+  #reader { width: 100%; max-width: 400px; margin: 20px auto; border-radius: 12px; overflow: hidden; }
+  .error { color: #ff4444; font-size: 14px; margin-top: 8px; text-align: center; }
+  .status-screen { text-align: center; padding-top: 40vh; }
+  .status-screen .icon { width: 120px; height: 120px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 60px; margin-bottom: 20px; }
+  .success .icon { background: #22c55e; color: #fff; }
+  .success h2 { color: #22c55e; font-size: 28px; }
+  .stored .icon { background: #f59e0b; color: #fff; }
+  .stored h2 { color: #f59e0b; font-size: 28px; }
+  .input-group { position: relative; }
+</style>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+
+<!-- Page 1: Name + Phone -->
+<div id="page1" class="page active">
+  <h1>Cuboree 2026<br>晚間分營簽到</h1>
+  <label>簽到人姓名</label>
+  <input type="text" id="name" placeholder="請輸入姓名" required>
+  <label>簽到人聯絡電話</label>
+  <input type="tel" id="phone" placeholder="請輸入聯絡電話" inputmode="tel" required>
+  <button class="btn btn-primary" onclick="goToPage2()">下一頁</button>
+</div>
+
+<!-- Page 2: 座數 + 房間 -->
+<div id="page2" class="page">
+  <button class="btn-back" onclick="goToPage1()">返回</button>
+  <h1>選擇座數同房間編號</h1>
+  <label>座數</label>
+  <select id="seat">
+    <option value="">請選擇</option>
+    <option>79</option><option>80</option><option>86</option><option>87</option><option>88</option>
+    <option>94</option><option>95</option><option>96</option><option>99</option><option>100</option>
+    <option>101</option><option>102</option><option>103</option><option>104</option><option>105</option>
+    <option>106</option><option>107</option><option>108</option>
+  </select>
+  <label>房間編號</label>
+  <select id="room">
+    <option value="">請選擇</option>
+    <option>G01</option><option>G02</option><option>G03</option><option>G04</option><option>G05</option><option>G06</option><option>G07</option>
+    <option>101</option><option>102</option><option>103</option><option>104</option><option>105</option><option>106</option><option>107</option>
+    <option>201</option><option>202</option><option>203</option><option>204</option><option>205</option><option>206</option><option>207</option>
+    <option>301</option><option>302</option><option>303</option><option>304</option><option>305</option><option>306</option><option>307</option>
+  </select>
+  <button class="btn btn-primary" onclick="goToPage3()">下一步 - 開始掃描</button>
+</div>
+
+<!-- Page 3: Scan / Manual -->
+<div id="page3" class="page">
+  <button class="btn-back" onclick="goToPage2()">返回</button>
+  <h1>掃描或輸入簽到編號</h1>
+  <div id="reader"></div>
+  <div class="input-group">
+    <label>簽到編號</label>
+    <input type="text" id="code" value="C" maxlength="4" inputmode="numeric" placeholder="C001" oninput="validateCodeInput()">
+    <div id="codeError" class="error"></div>
+  </div>
+  <button class="btn btn-primary" onclick="manualSubmit()">簽到</button>
+</div>
+
+<!-- Status screens -->
+<div id="statusSuccess" class="page status-screen success">
+  <div class="icon">✓</div>
+  <h2>簽到成功！</h2>
+  <p>2秒後自動返回掃描頁面</p>
+</div>
+<div id="statusStored" class="page status-screen stored">
+  <div class="icon">!</div>
+  <h2>已暫存</h2>
+  <p>網絡恢復後會自動上傳</p>
+</div>
+
+<script>
+const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSck8Is5mIs_sRK26PBLNIU3bYRzjynflACUNjeMgqUXNYgzoA/formResponse";
+
+// Entry IDs - 請根據實際 Form 調整（如果提交後欄位對唔到）
+const ENTRIES = {
+  name: "entry.1808498641",
+  phone: "entry.506713834",
+  date: "entry.1953809886",
+  seat: "entry.1541719628",
+  room: "entry.1413868486",
+  code: "entry.789405298"
+};
+
+let html5QrcodeScanner = null;
+let currentName = "", currentPhone = "", currentSeat = "", currentRoom = "";
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goToPage1() { showPage('page1'); }
+function goToPage2() {
+  currentName = document.getElementById('name').value.trim();
+  currentPhone = document.getElementById('phone').value.trim();
+  if (!currentName || !currentPhone) { alert('請填寫姓名同電話'); return; }
+  showPage('page2');
+}
+function goToPage3() {
+  currentSeat = document.getElementById('seat').value;
+  currentRoom = document.getElementById('room').value;
+  if (!currentSeat || !currentRoom) { alert('請選擇座數同房間編號'); return; }
+  showPage('page3');
+  startScanner();
+}
+
+function validateCodeInput() {
+  const input = document.getElementById('code');
+  let val = input.value.toUpperCase();
+  if (!val.startsWith('C')) val = 'C' + val.replace(/[^0-9]/g, '');
+  else val = 'C' + val.slice(1).replace(/[^0-9]/g, '').slice(0, 3);
+  input.value = val;
+  document.getElementById('codeError').textContent = '';
+}
+
+function isValidCode(code) {
+  return /^C\d{3}$/.test(code) && parseInt(code.slice(1)) >= 1 && parseInt(code.slice(1)) <= 650;
+}
+
+function manualSubmit() {
+  const code = document.getElementById('code').value.trim();
+  if (!isValidCode(code)) {
+    document.getElementById('codeError').textContent = '請輸入正確格式：C + 3位數字（例如 C001）';
+    return;
+  }
+  submitCheckin(code);
+}
+
+function startScanner() {
+  if (html5QrcodeScanner) return;
+  html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }, false);
+  html5QrcodeScanner.render(onScanSuccess, () => {});
+}
+
+function onScanSuccess(decodedText) {
+  const code = decodedText.trim().toUpperCase();
+  if (isValidCode(code)) {
+    document.getElementById('code').value = code;
+    submitCheckin(code);
+  }
+}
+
+function submitCheckin(code) {
+  const now = new Date();
+  const data = {
+    name: currentName,
+    phone: currentPhone,
+    seat: currentSeat,
+    room: currentRoom,
+    code: code,
+    timestamp: now.toISOString()
+  };
+
+  if (navigator.onLine) {
+    sendToForm(data).then(() => showStatus('success')).catch(() => {
+      saveToQueue(data);
+      showStatus('stored');
+    });
+  } else {
+    saveToQueue(data);
+    showStatus('stored');
+  }
+}
+
+function sendToForm(data) {
+  const formData = new FormData();
+  formData.append(ENTRIES.name, data.name);
+  formData.append(ENTRIES.phone, data.phone);
+  formData.append(ENTRIES.seat, data.seat);
+  formData.append(ENTRIES.room, data.room);
+  formData.append(ENTRIES.code, data.code);
+  const d = new Date(data.timestamp);
+  formData.append(ENTRIES.date + "_year", d.getFullYear());
+  formData.append(ENTRIES.date + "_month", d.getMonth() + 1);
+  formData.append(ENTRIES.date + "_day", d.getDate());
+  formData.append(ENTRIES.date + "_hour", d.getHours());
+  formData.append(ENTRIES.date + "_minute", d.getMinutes());
+
+  return fetch(FORM_URL, { method: "POST", mode: "no-cors", body: formData });
+}
+
+function saveToQueue(data) {
+  const queue = JSON.parse(localStorage.getItem('checkinQueue') || '[]');
+  queue.push(data);
+  localStorage.setItem('checkinQueue', JSON.stringify(queue));
+}
+
+function showStatus(type) {
+  showPage(type === 'success' ? 'statusSuccess' : 'statusStored');
+  setTimeout(() => {
+    showPage('page3');
+    document.getElementById('code').value = 'C';
+    document.getElementById('codeError').textContent = '';
+  }, 2000);
+}
+
+window.addEventListener('online', async () => {
+  const queue = JSON.parse(localStorage.getItem('checkinQueue') || '[]');
+  if (queue.length === 0) return;
+  const remaining = [];
+  for (const item of queue) {
+    try { await sendToForm(item); } catch(e) { remaining.push(item); }
+  }
+  localStorage.setItem('checkinQueue', JSON.stringify(remaining));
+});
+
+setInterval(() => {
+  if (navigator.onLine) {
+    const queue = JSON.parse(localStorage.getItem('checkinQueue') || '[]');
+    if (queue.length > 0) window.dispatchEvent(new Event('online'));
+  }
+}, 10000);
+</script>
+</body>
+</html>
