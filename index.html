@@ -9,29 +9,30 @@
   body { background: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
   .page { display: none; padding: 20px; min-height: 100vh; flex-direction: column; }
   .page.active { display: flex; }
-  h1 { text-align: center; margin-bottom: 30px; font-size: 22px; }
-  label { display: block; margin: 15px 0 8px; font-size: 16px; }
-  input, select { width: 100%; padding: 16px; font-size: 18px; border: 2px solid #444; border-radius: 12px; background: #111; color: #fff; }
+  h1 { text-align: center; margin-bottom: 25px; font-size: 24px; }
+  label { display: block; margin: 18px 0 10px; font-size: 18px; }
+  input, select { width: 100%; padding: 18px; font-size: 20px; border: 2px solid #444; border-radius: 12px; background: #111; color: #fff; }
   input:focus, select:focus { outline: none; border-color: #ffd700; }
-  .btn { width: 100%; padding: 18px; font-size: 18px; font-weight: bold; border: none; border-radius: 12px; margin-top: 20px; cursor: pointer; }
+  .btn { width: 100%; padding: 20px; font-size: 20px; font-weight: bold; border: none; border-radius: 12px; margin-top: 25px; cursor: pointer; }
   .btn-primary { background: #ffd700; color: #000; }
-  .btn-secondary { background: #fff; color: #000; }
-  .btn-back { position: absolute; top: 15px; left: 15px; padding: 14px 20px; font-size: 16px; background: #fff; color: #000; border: none; border-radius: 10px; font-weight: bold; }
-  #reader { width: 100%; max-width: 400px; margin: 20px auto; border-radius: 12px; overflow: hidden; }
-  .error { color: #ff4444; font-size: 14px; margin-top: 8px; text-align: center; }
-  .status-screen { text-align: center; padding-top: 40vh; }
-  .status-screen .icon { width: 120px; height: 120px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 60px; margin-bottom: 20px; }
+  .btn-back { position: absolute; top: 12px; left: 12px; padding: 16px 22px; font-size: 18px; background: #fff; color: #000; border: none; border-radius: 10px; font-weight: bold; z-index: 10; }
+  #reader { width: 100%; height: 55vh; margin: 10px 0 20px; border-radius: 16px; overflow: hidden; background: #111; }
+  .error { color: #ff4444; font-size: 15px; margin-top: 8px; text-align: center; }
+  .status-screen { display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 100vh; }
+  .status-screen.active { display: flex; }
+  .status-screen .icon { width: 140px; height: 140px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 70px; margin-bottom: 25px; }
   .success .icon { background: #22c55e; color: #fff; }
-  .success h2 { color: #22c55e; font-size: 28px; }
+  .success h2 { color: #22c55e; font-size: 32px; }
   .stored .icon { background: #f59e0b; color: #fff; }
-  .stored h2 { color: #f59e0b; font-size: 28px; }
-  .input-group { position: relative; }
+  .stored h2 { color: #f59e0b; font-size: 32px; }
+  .input-group { margin-top: 10px; }
+  #page2 h1, #page2 label { font-size: 22px; }
+  #page2 select { font-size: 22px; padding: 20px; }
 </style>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
 
-<!-- Page 1: Name + Phone -->
 <div id="page1" class="page active">
   <h1>Cuboree 2026<br>晚間分營簽到</h1>
   <label>簽到人姓名</label>
@@ -41,7 +42,6 @@
   <button class="btn btn-primary" onclick="goToPage2()">下一頁</button>
 </div>
 
-<!-- Page 2: 座數 + 房間 -->
 <div id="page2" class="page">
   <button class="btn-back" onclick="goToPage1()">返回</button>
   <h1>選擇座數同房間編號</h1>
@@ -64,9 +64,8 @@
   <button class="btn btn-primary" onclick="goToPage3()">下一步 - 開始掃描</button>
 </div>
 
-<!-- Page 3: Scan / Manual -->
 <div id="page3" class="page">
-  <button class="btn-back" onclick="goToPage2()">返回</button>
+  <button class="btn-back" onclick="stopAndGoBack()">返回</button>
   <h1>掃描或輸入簽到編號</h1>
   <div id="reader"></div>
   <div class="input-group">
@@ -77,11 +76,10 @@
   <button class="btn btn-primary" onclick="manualSubmit()">簽到</button>
 </div>
 
-<!-- Status screens -->
 <div id="statusSuccess" class="page status-screen success">
   <div class="icon">✓</div>
   <h2>簽到成功！</h2>
-  <p>2秒後自動返回掃描頁面</p>
+  <p>1秒後自動返回掃描頁面</p>
 </div>
 <div id="statusStored" class="page status-screen stored">
   <div class="icon">!</div>
@@ -92,7 +90,6 @@
 <script>
 const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSck8Is5mIs_sRK26PBLNIU3bYRzjynflACUNjeMgqUXNYgzoA/formResponse";
 
-// Entry IDs - 請根據實際 Form 調整（如果提交後欄位對唔到）
 const ENTRIES = {
   name: "entry.1808498641",
   phone: "entry.506713834",
@@ -102,7 +99,7 @@ const ENTRIES = {
   code: "entry.789405298"
 };
 
-let html5QrcodeScanner = null;
+let html5QrCode = null;
 let currentName = "", currentPhone = "", currentSeat = "", currentRoom = "";
 
 function showPage(id) {
@@ -123,6 +120,16 @@ function goToPage3() {
   if (!currentSeat || !currentRoom) { alert('請選擇座數同房間編號'); return; }
   showPage('page3');
   startScanner();
+}
+
+function stopAndGoBack() {
+  if (html5QrCode) {
+    html5QrCode.stop().then(() => {
+      html5QrCode.clear();
+      html5QrCode = null;
+    }).catch(() => {});
+  }
+  goToPage2();
 }
 
 function validateCodeInput() {
@@ -148,16 +155,33 @@ function manualSubmit() {
 }
 
 function startScanner() {
-  if (html5QrcodeScanner) return;
-  html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }, false);
-  html5QrcodeScanner.render(onScanSuccess, () => {});
+  if (html5QrCode) return;
+  html5QrCode = new Html5Qrcode("reader");
+  const config = { fps: 10, qrbox: { width: 280, height: 280 } };
+  html5QrCode.start(
+    { facingMode: "environment" },
+    config,
+    onScanSuccess,
+    () => {}
+  ).catch(err => {
+    console.error(err);
+    alert("無法開啟相機，請檢查權限或改用手動輸入");
+  });
 }
 
 function onScanSuccess(decodedText) {
   const code = decodedText.trim().toUpperCase();
   if (isValidCode(code)) {
     document.getElementById('code').value = code;
-    submitCheckin(code);
+    if (html5QrCode) {
+      html5QrCode.stop().then(() => {
+        html5QrCode.clear();
+        html5QrCode = null;
+        submitCheckin(code);
+      });
+    } else {
+      submitCheckin(code);
+    }
   }
 }
 
@@ -212,7 +236,8 @@ function showStatus(type) {
     showPage('page3');
     document.getElementById('code').value = 'C';
     document.getElementById('codeError').textContent = '';
-  }, 2000);
+    startScanner();
+  }, 1000);
 }
 
 window.addEventListener('online', async () => {
